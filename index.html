@@ -130,7 +130,7 @@ cs:{loc:'cs-CZ',other:'EN',otherName:'Switch to English',h1:'Kde se narodíš?',
  draw:n=>`Losovat ${n}×`,clear:'Smazat',th:['Země','Padlo','Podle šance'],under:'pod 0,1',rest:n=>`A dalších ${n} zemí.`,
  rollP:'Losuju místo',drawP:'Vylosovat místo v téhle zemi',againP:'Jiné místo v téhle zemi',loadP:'Načítám města a vesnice…',failP:'Města téhle země se nepodařilo načíst.',spot:'Tvoje místo',picked:'Vybrané místo',rural:n=>`Vesnice, okolí: ${n}`,
  exact:'Šance přesně na tohle místo',country:'Země',inC:'Místo v zemi',whyP:'Proč zrovna tohle místo',whyP2:'Proč taková šance na místo',
- town:(p,a,b)=>`Žije tu ${a} lidí, to je ${p} obyvatel země (${b}). Místo se losuje podle počtu obyvatel: porody po jednotlivých městech za celý svět nikdo nevede, takže je to nejbližší poctivý odhad.`,
+ town:(p,a)=>`Žije tu ${a} lidí, takže sem v téhle zemi míří ${p} losů. Místo se losuje podle počtu obyvatel: porody po jednotlivých městech za celý svět nikdo nevede, takže je to nejbližší poctivý odhad.`,
  ruralWhy:(p,n)=>`Zhruba ${p} lidí v téhle zemi žije ve vesnicích a městečkách, která v datech chybí, a padlo ti jedno z nich. Přesné jméno proto neznám. Okolí (${n}) je vylosované náhodně z míst v zemi.`,
  nearBig:(n,k)=>`Nejbližší velké město: ${n}, ${k} km.`,topP:'Kam to v téhle zemi padne nejčastěji',ruralRow:'Vesnice a městečka mimo data',about:n=>`O zemi: ${n}`,lastH:'Poslední narození',srcP:' Města a vesnice: <a href="https://www.geonames.org">GeoNames</a>, počty obyvatel jsou různě staré, u některých zemí neúplné.'},
 en:{loc:'en-US',other:'CZ',otherName:'Přepnout do češtiny',h1:'Where will you be born?',k1:'low odds',k2:'high',tabs:['Result','All odds','My draws'],map:'World map, countries shaded by the odds of being born there',zin:'Zoom in',zout:'Zoom out',zall:'Whole world',find:'Find a country',
@@ -148,7 +148,7 @@ en:{loc:'en-US',other:'CZ',otherName:'Přepnout do češtiny',h1:'Where will you
  draw:n=>`Draw ${n}×`,clear:'Clear',th:['Country','Drawn','Expected'],under:'under 0.1',rest:n=>`And ${n} more countries.`,
  rollP:'Drawing a place',drawP:'Draw a place in this country',againP:'Another place in this country',loadP:'Loading towns and villages…',failP:'The towns of this country could not be loaded.',spot:'Your place',picked:'Selected place',rural:n=>`A village near ${n}`,
  exact:'Odds of exactly this place',country:'Country',inC:'Place in the country',whyP:'Why this place',whyP2:'Why these odds for the place',
- town:(p,a,b)=>`${a} people live here, which is ${p} of the country’s ${b}. The place is drawn by population: nobody publishes births for every town in the world, so this is the closest fair estimate.`,
+ town:(p,a)=>`${a} people live here, so ${p} of the draws in this country land here. The place is drawn by population: nobody publishes births for every town in the world, so this is the closest fair estimate.`,
  ruralWhy:(p,n)=>`Roughly ${p} of people in this country live in villages and small towns missing from the data, and you drew one of them. That is why it has no exact name. The area (${n}) is picked at random from the country’s places.`,
  nearBig:(n,k)=>`Nearest big city: ${n}, ${k} km away.`,topP:'Where it lands most often in this country',ruralRow:'Villages and small towns not in the data',about:n=>`About ${n}`,lastH:'Latest births',srcP:' Towns and villages: <a href="https://www.geonames.org">GeoNames</a>; population figures vary in age and are incomplete for some countries.'}};
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
@@ -279,7 +279,7 @@ const bigNear=(c,q)=>d3.least(c.pl.filter(x=>x!==q&&x.pop>=1e5&&x.pop>q.pop*3),x
 const placeRows=c=>{const m=Math.max(c.pl[0].p,c.rural),l=c.pl.slice(0,8).map(q=>[q.n,q.p,q.i]);if(c.rural>.001){l.push([t.ruralRow,c.rural,-1]);l.sort((a,b)=>b[1]-a[1])}
  return`<h3>${t.topP}</h3>`+l.map(([n,p,i])=>`<button class="row" ${i<0?'disabled':`data-q="${i}"`}><b>${esc(n)}</b><em>${pct(p)}</em><s><i style="width:${Math.max(.6,p/m*100)}%"></i></s></button>`).join('')};
 function placePart(c,p){const q=p.q,x=p.rural?c.rural:q.p,b=p.rural?null:bigNear(c,q);
- return`<h3>${p.drawn?t.whyP:t.whyP2}</h3><p>${p.rural?t.ruralWhy(pct(x),esc(q.n)):t.town(pct(x),big(q.pop),big(c.all))}</p>${b?`<p style="margin-top:10px">${t.nearBig(esc(b.n),nf(km(b,q)))}</p>`:''}`}
+ return`<h3>${p.drawn?t.whyP:t.whyP2}</h3><p>${p.rural?t.ruralWhy(pct(x),esc(q.n)):t.town(pct(x),big(q.pop))}</p>${b?`<p style="margin-top:10px">${t.nearBig(esc(b.n),nf(km(b,q)))}</p>`:''}`}
 function result(c,d,p,wip){shown=[c,d,p];const ps=c.pop/WORLD.pop,q=c.p/ps,tail=d3.sum(C,x=>x.births<=c.births?x.p:0),top=d3.sum(C.slice(0,10),x=>x.p),o=byId[c.id===203?356:203],x=c.p/o.p;
  const why=q>1.15?t.more(times(q)):q<.87?t.less(nf((1-q)*100)):t.same,girl=1/(1+c.srb);
  const px=p&&(p.rural?c.rural:p.q.p);
