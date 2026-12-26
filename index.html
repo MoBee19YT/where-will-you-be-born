@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where will you be born?</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231f49dc'/%3E%3Cpath d='M16 6a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7z' fill='%23e6231c' stroke='%23fff' stroke-width='1.5'/%3E%3C/svg%3E">
+<meta name="claude:search" content="Interactive 2D world map that draws a random country of birth, weighted by how many babies are really born there. Press the button and the drawn country turns red, the map zooms in and shows the odds, the reason and a comparison. In English and Czech. Birth lottery, random country generator, kde se narodíš, náhodná země narození.">
+<meta name="description" content="Press a button and get a random country of birth, weighted by how many babies are really born there.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--sea:light-dark(#1f49dc,#0f2268);--low:light-dark(#5f82f3,#2c469f);--high:light-dark(#ffffff,#c9d6ff);--edge:light-dark(#1f49dc,#0f2268);--name:light-dark(#0b1c63,#07113a);
+--red:#e6231c;--bg:light-dark(#ffffff,#0a1231);--ink:light-dark(#0a1440,#eef2ff);--soft:light-dark(#4b5680,#a9b4dc);--line:light-dark(#dde3f6,#223063);--field:light-dark(#edf1fd,#16214f);--redtext:light-dark(#d01c15,#ff7b73)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 400px}
+#map{position:relative;background:var(--sea);overflow:hidden;color:#fff}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#map canvas:active{cursor:grabbing}
+#map header{position:absolute;left:28px;top:22px;right:84px;pointer-events:none;transition:opacity .4s}
+h1{font-size:clamp(25px,4vw,48px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
+main.near header,main.near #key{opacity:0}
+#go{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);height:64px;padding:0 38px;border:0;border-radius:32px;background:var(--red);color:#fff;font-size:22px;font-weight:700;white-space:nowrap;box-shadow:0 10px 30px #0006;transition:transform .15s,background .15s}
+#go:hover{background:#c91a14}#go:active{transform:translateX(-50%) scale(.96)}#go:disabled{background:#fff;color:#0b1c63;cursor:progress}
+#go:focus-visible,#zoom button:focus-visible{outline-color:#fff}
+#zoom{position:absolute;right:20px;top:22px;display:grid;border-radius:14px;overflow:hidden;box-shadow:0 4px 16px #0004}
+#zoom button{width:44px;height:44px;border:0;background:var(--bg);color:var(--ink);display:grid;place-items:center}
+#zoom button+button{border-top:1px solid var(--line)}#zoom button:hover{background:var(--field)}
+#lang{font-size:14px;font-weight:700}
+#zoom svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#key{position:absolute;left:28px;bottom:28px;font-size:13px;color:#e3eaff;display:flex;gap:8px;align-items:center;pointer-events:none;transition:opacity .4s}
+#key i{width:72px;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--low),var(--high))}
+#tip{position:absolute;left:0;top:0;padding:6px 11px;border-radius:10px;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.3;pointer-events:none;white-space:nowrap;box-shadow:0 4px 16px #0005}
+#tip b{display:block}
+</style>
+<main id="app">
+<section id="map">
+<canvas id="c" role="img"></canvas>
+<header><h1 id="h1"></h1></header>
+<div id="zoom"><button id="zin"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button><button id="zout"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><button id="zall"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c-5 4-5 10 0 14M10 3c5 4 5 10 0 14"/></svg></button><button id="lang"></button></div>
+<div id="key"><span id="k1"></span><i></i><span id="k2"></span></div>
+<button id="go" disabled>…</button>
+<div id="tip" hidden></div>
+</section>
+<style>
+aside{background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+#tabs{display:flex;padding:14px 20px 0;gap:22px;border-bottom:1px solid var(--line);flex:none}
+#tabs button{height:44px;padding:0;border:0;background:none;color:var(--soft);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.pane{flex:1;overflow-y:auto;padding:24px 24px 32px;overscroll-behavior:contain}
+.pane[hidden]{display:none}
+.pane h2{font-size:clamp(30px,3vw,40px);line-height:1.05;letter-spacing:-.02em;overflow-wrap:break-word;hyphens:auto}
+.pane h3{font-size:18px;line-height:1.3;margin:26px 0 6px}
+.soft{color:var(--soft)}.small{font-size:14px;line-height:1.45}
+.odds{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;margin-top:16px}
+.odds b{font-size:60px;line-height:1;letter-spacing:-.03em;color:var(--redtext);white-space:nowrap}
+.odds span{font-size:20px;font-weight:600}
+.strip{height:34px;margin:14px 0 8px;border-radius:6px;overflow:hidden;position:relative;background:var(--field)}
+.strip i{position:absolute;top:0;bottom:0;background:light-dark(#b9c8fa,#3a52a8)}
+.strip i:nth-child(even){background:light-dark(#9db2f7,#2f4594)}.strip i.on{background:var(--red)!important;min-width:4px;z-index:1}
+.strip u{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--ink);z-index:2}
+dl{margin:22px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:18px 16px;border-top:1px solid var(--line);padding-top:18px}
+dt{font-size:14px;color:var(--soft)}dd{margin:0;font-size:22px;font-weight:700;line-height:1.2}dd small{display:block;font-size:14px;font-weight:400;color:var(--soft);margin-top:2px}
+.cmp{margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--field)}
+.src{margin-top:24px;font-size:13px;line-height:1.45;color:var(--soft)}.src a{color:inherit}
+.row{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;min-height:44px;border:0;background:none;text-align:left}
+.row b{font-weight:600}.row em{font-style:normal;font-variant-numeric:tabular-nums}
+.row s{grid-column:1/-1;height:6px;border-radius:3px;background:var(--field);overflow:hidden}
+.row s i{display:block;height:100%;border-radius:3px;background:light-dark(#1f49dc,#8ba3ff)}
+.row:hover b{text-decoration:underline}
+#q{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--field);font-size:16px;margin-bottom:8px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 6px}
+.acts button{height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--ink);color:var(--bg);font-weight:600}
+.acts button.ghost{background:none;color:var(--ink);box-shadow:inset 0 0 0 1px var(--soft)}
+table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+th{font-weight:400;font-size:14px;color:var(--soft);text-align:right;padding:6px 0;vertical-align:bottom}td{text-align:right;padding:8px 0;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}td:nth-child(2){font-weight:700}
+#roll h2{min-height:2.1em}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,46fr) minmax(0,54fr)}
+#map header{left:16px;top:14px;right:72px}#zoom{right:12px;top:14px}#key{display:none}#go{bottom:16px;height:56px;font-size:20px}
+.pane{padding:18px 16px 28px}#tabs{padding:4px 16px 0}.odds b{font-size:48px}}
+@media(max-width:820px) and (min-width:560px){dl{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:820px){#zoom button{height:42px}}
+</style>
+<aside>
+<div id="tabs" role="tablist"><button role="tab" id="t-res" aria-controls="res" aria-selected="true"></button><button role="tab" id="t-all" aria-controls="all" aria-selected="false"></button><button role="tab" id="t-log" aria-controls="log" aria-selected="false"></button></div>
+<div class="pane" id="res" role="tabpanel" aria-labelledby="t-res" aria-live="polite">
+</div>
+<div class="pane" id="all" role="tabpanel" aria-labelledby="t-all" hidden><input id="q" type="search" autocomplete="off"><div id="list"></div></div>
+<div class="pane" id="log" role="tabpanel" aria-labelledby="t-log" hidden></div>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),app=$('app'),cv=$('c'),ctx=cv.getContext('2d'),go=$('go'),tip=$('tip');
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const WORLD={pop:8335111500,tfr:2.23,e0:73.8},SEEN=[3000,5500,98500,68000]; // svět 2026, výřez mapy bez Antarktidy
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const TX={
+cs:{loc:'cs-CZ',other:'EN',otherName:'Switch to English',h1:'Kde se narodíš?',k1:'malá šance',k2:'velká',tabs:['Výsledek','Šance zemí','Moje losy'],map:'Mapa světa, země obarvené podle šance na narození',zin:'Přiblížit',zout:'Oddálit',zall:'Celý svět',find:'Najít zemi',
+ load:'Načítám mapu',fail:'Mapu se nepodařilo načíst',go:'Narodit se',again:'Narodit se znovu',busy:'Losuju…',rolling:'Losuju ze 132,5 milionu dětí',mld:' mld.',mil:' mil.',of:' z ',
+ introH:'Každé narozené dítě je jeden los',intro:'Letos se na světě narodí asi 132,5 milionu dětí. Tlačítko z nich spravedlivě vybere jedno a ty se narodíš tam, kde ono.',top:'Kam to padne nejčastěji',
+ yours:'Tvoje země',looking:'Vybraná země',whyMe:'Proč zrovna tahle',whyThis:'Proč taková šance',
+ lots:(a,n)=>`Na tuhle zemi připadá ${a} losů ze 132,5 mil., tedy tolik, kolik se v ní letos narodí dětí.${n?` Padlo ti číslo ${n} a to patří sem.`:''}`,
+ strip:(n,p)=>`Všechny losy světa, ${n} má ${p}`,stripNote:d=>`Pruh jsou všechny losy světa, od Indie vlevo po nejmenší ostrovy. Červená část patří téhle zemi${d?', svislá čára je tvůj los':''}.`,
+ live:(a,b,w)=>`Žije tu ${a} lidí a rodí se tu ${b} dětí světa, ${w}.`,more:x=>`takže šance je ${x}× větší, než kolik by odpovídalo počtu obyvatel`,less:x=>`takže šance je o ${x} % menší, než kolik by odpovídalo počtu obyvatel`,same:'takže šance zhruba odpovídá počtu obyvatel',
+ rankTop:(r,t)=>`Je to ${r>1?r+'. ':''}nejpravděpodobnější země světa. Na první desítku padne dohromady ${t} losů.`,rank:(r,n,t,rare)=>`Je to ${r}. nejpravděpodobnější země z ${n}. ${rare?'Máš vzácný los: na':'Na'} stejně malou nebo menší zemi padne ${t} losů.`,
+ pop:'Obyvatel',born:'Narozených dětí',day:n=>n+' denně',year:n=>n+' za rok',tfr:'Dětí na jednu ženu',e0:'Naděje dožití',years:n=>n+' let',world:'svět',sex:'Pohlaví (taky los)',girl:'Holka',boy:'Kluk',chance:p=>`šance ${p}`,
+ cmp:(n,p,o,x,m)=>`Pro srovnání ${n}: ${p}, ${o}. Tahle země padne ${x}× ${m?'častěji':'méně často'}.`,
+ src:'Data: <a href="https://population.un.org/wpp/">OSN, World Population Prospects 2024</a>, střední varianta projekce pro rok 2026. Hranice: Natural Earth, upravené podle členění OSN.',
+ none:'Takovou zemi v datech OSN nemám.',logH:(n,a)=>`${nf(n)} narození, ${nf(a)} ${a<5?'země':'zemí'}`,rarest:(n,o)=>`Nejvzácnější los: ${n}, ${o}. Čím víc losů, tím víc se výsledky blíží skutečným šancím.`,emptyH:'Zatím žádný los',empty:'Zmáčkni červené tlačítko, nebo si jich pusť víc naráz a sleduj, jak vychází pravděpodobnost.',
+ draw:n=>`Losovat ${n}×`,clear:'Smazat',th:['Země','Padlo','Podle šance'],under:'pod 0,1',rest:n=>`A dalších ${n} zemí.`},
+en:{loc:'en-US',other:'CZ',otherName:'Přepnout do češtiny',h1:'Where will you be born?',k1:'low odds',k2:'high',tabs:['Result','All odds','My draws'],map:'World map, countries shaded by the odds of being born there',zin:'Zoom in',zout:'Zoom out',zall:'Whole world',find:'Find a country',
+ load:'Loading map',fail:'The map could not be loaded',go:'Be born',again:'Be born again',busy:'Drawing…',rolling:'Drawing from 132.5 million babies',mld:' billion',mil:' million',of:' in ',
+ introH:'Every baby born is one ticket',intro:'About 132.5 million babies will be born in the world this year. The button picks one of them fairly, and you are born where they are.',top:'Where it lands most often',
+ yours:'Your country',looking:'Selected country',whyMe:'Why this one',whyThis:'Why these odds',
+ lots:(a,n)=>`This country holds ${a} of the 132.5 million tickets, one for each baby born there this year.${n?` You drew number ${n}, which belongs here.`:''}`,
+ strip:(n,p)=>`All tickets in the world, ${n} holds ${p}`,stripNote:d=>`The bar is every ticket in the world, from India on the left to the smallest islands. The red part belongs to this country${d?', and the vertical line is your ticket':''}.`,
+ live:(a,b,w)=>`It has ${a} of the world’s people and ${b} of its births, ${w}.`,more:x=>`so the odds are ${x}× higher than population alone would suggest`,less:x=>`so the odds are ${x}% lower than population alone would suggest`,same:'so the odds roughly match its population',
+ rankTop:(r,t)=>`It is the ${r>1?ord(r)+' ':''}most likely country in the world. The top ten take ${t} of all draws together.`,rank:(r,n,t,rare)=>`It is the ${ord(r)} most likely country out of ${n}. ${rare?'You got a rare one: only':'Countries this small or smaller come up in'} ${t} of draws${rare?' land on a country this small or smaller':''}.`,
+ pop:'Population',born:'Babies born',day:n=>n+' a day',year:n=>n+' a year',tfr:'Children per woman',e0:'Life expectancy',years:n=>n+' years',world:'world',sex:'Sex (also a draw)',girl:'Girl',boy:'Boy',chance:p=>`${p} chance`,
+ cmp:(n,p,o,x,m)=>`For comparison, ${n}: ${p}, ${o}. This country comes up ${x}× ${m?'more':'less'} often.`,
+ src:'Data: <a href="https://population.un.org/wpp/">UN World Population Prospects 2024</a>, medium-variant projection for 2026. Borders: Natural Earth, adjusted to the UN’s country list.',
+ none:'The UN data has no country by that name.',logH:(n,a)=>`${nf(n)} ${n===1?'birth':'births'}, ${nf(a)} ${a===1?'country':'countries'}`,rarest:(n,o)=>`Rarest draw: ${n}, ${o}. The more you draw, the closer the results get to the real odds.`,emptyH:'No draws yet',empty:'Press the red button, or run many draws at once and watch the odds play out.',
+ draw:n=>`Draw ${n}×`,clear:'Clear',th:['Country','Drawn','Expected'],under:'under 0.1',rest:n=>`And ${n} more countries.`}};
+const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+let lang=/^(cs|sk)/i.test(navigator.language)?'cs':'en';try{lang=TX[localStorage.getItem('birth-lang')]?localStorage.getItem('birth-lang'):lang}catch{}
+let t=TX[lang];
+const nf=(x,d=0)=>x.toLocaleString(t.loc,{minimumFractionDigits:d,maximumFractionDigits:d});
+const sig=(x,n)=>x.toLocaleString(t.loc,{maximumSignificantDigits:n});
+const pc=s=>s+(lang==='cs'?' %':'%');
+const pct=p=>{const v=p*100;return pc(v>=10?nf(v,1):v>=.1?nf(v,2):sig(v,2))};
+const oneIn=p=>{const n=1/p;return'1'+t.of+(n<10?nf(n,1):n<1000?nf(n):sig(n,3))};
+const big=n=>n>=1e9?nf(n/1e9,2)+t.mld:n>=1e6?nf(n/1e6,n>=1e8?0:n>=1e7?1:2)+t.mil:n>=1e4?nf(Math.round(n/100)*100):nf(n);
+const times=x=>x>=9.5?nf(Math.round(x)):x.toLocaleString(t.loc,{maximumFractionDigits:1});
+let C=[],byId={},total=0,none=null,sel=null,flash=null,busy=false,ring=0,tab='res',T=d3.zoomIdentity,w=0,h=0,fit=1,raf=0,last=null;
+let log={n:{},last:[]};
+try{const s=JSON.parse(localStorage.getItem('kde-se-narodis-1'));if(s&&s.n)log=s}catch{}
+const save=()=>{try{localStorage.setItem('kde-se-narodis-1',JSON.stringify(log))}catch{}};
+
+/* ---------- mapa ---------- */
+const probe=document.createElement('i');probe.hidden=true;document.body.append(probe);
+let K={};
+function colors(){for(const k of['sea','low','high','edge','name']){probe.style.color=`var(--${k})`;K[k]=getComputedStyle(probe).color}
+ const f=d3.interpolateRgb(K.low,K.high);
+ for(const c of C)c.fill=f(Math.min(1,Math.max(0,(Math.log10(c.p)+4.5)/3.6)));ask()}
+const ask=()=>{raf||=requestAnimationFrame(draw)};
+function draw(){raf=0;if(!w)return;const r=Math.min(devicePixelRatio||1,2),k=T.k;
+ const view=[-T.x/k,-T.y/k,(w-T.x)/k,(h-T.y)/k],vis=c=>c.f[2]>view[0]&&c.f[0]<view[2]&&c.f[3]>view[1]&&c.f[1]<view[3];
+ ctx.setTransform(r,0,0,r,0,0);ctx.fillStyle=K.sea;ctx.fillRect(0,0,w,h);
+ ctx.setTransform(k*r,0,0,k*r,T.x*r,T.y*r);ctx.lineJoin='round';ctx.strokeStyle=K.edge;ctx.lineWidth=.7/k;
+ const on=flash||sel,max=tab==='log'&&!busy?Math.max(1,...Object.values(log.n)):0,heat=max&&d3.interpolateRgb('#ffb3ae','#e6231c');
+ if(none){ctx.fillStyle=K.low;ctx.fill(none)}
+ const seen=C.filter(vis);
+ for(const c of seen){if(c===on)continue;ctx.fillStyle=max&&log.n[c.id]?heat(Math.sqrt(log.n[c.id]/max)):c.fill;ctx.fill(c.path);ctx.stroke(c.path)}
+ if(on){ctx.fillStyle='#e6231c';ctx.fill(on.path);ctx.strokeStyle='#fff';ctx.lineWidth=1.6/k;ctx.stroke(on.path)}
+ ctx.setTransform(r,0,0,r,0,0);
+ const X=c=>c.l[0]*k+T.x,Y=c=>c.l[1]*k+T.y,size=c=>Math.max(c.b[2]-c.b[0],c.b[3]-c.b[1])*k;
+ for(const c of seen)if(size(c)<4){ctx.beginPath();ctx.arc(X(c),Y(c),c===on?4:1.6,0,7);ctx.fillStyle=c===on?'#e6231c':max&&log.n[c.id]?'#ff8a83':c.fill;ctx.fill()}
+ if(on){const s=size(on),x=X(on),y=Y(on);
+  if(s<34||ring){ctx.beginPath();ctx.arc(x,y,ring?18+(1-ring)*70:18,0,7);ctx.strokeStyle=ring?`rgba(255,255,255,${ring})`:'#fff';ctx.lineWidth=2.5;ctx.stroke()}}
+ // názvy zemí, jen tam, kde se vejdou
+ const boxes=[];ctx.textAlign='center';ctx.textBaseline='middle';
+ const put=(c,force)=>{const fs=force?17:13;ctx.font=`${force?700:600} ${fs}px "Familjen Grotesk",system-ui,sans-serif`;const tw=c['w'+fs]||=ctx.measureText(c.n).width,cw=(c.b[2]-c.b[0])*k,ch=(c.b[3]-c.b[1])*k,fits=tw<cw*.72&&ch>fs*1.8;
+  if(!fits&&!force)return;const x=X(c),y=fits?Y(c):Y(c)-Math.max(30,ch/2+16),b=[x-tw/2-4,y-fs*.8,x+tw/2+4,y+fs*.8];
+  if(b[2]<0||b[0]>w||b[3]<0||b[1]>h||boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1]))return;boxes.push(b);
+  if(force){if(!fits){ctx.fillStyle='#e6231c';ctx.beginPath();ctx.roundRect(b[0]-6,b[1]-2,b[2]-b[0]+12,b[3]-b[1]+4,8);ctx.fill()}ctx.fillStyle='#fff'}else ctx.fillStyle=K.name;
+  ctx.fillText(c.n,x,y+1)};
+ if(on&&!flash)put(on,1);if(!busy&&k>fit*1.6)for(const c of seen)if(c!==on)put(c)}
+
+const zoom=d3.zoom().filter(e=>!busy&&!e.button&&(!e.ctrlKey||e.type==='wheel')).on('zoom',e=>{T=e.transform;app.classList.toggle('near',T.k>fit*1.6);tip.hidden=true;ask()});
+const Z=d3.select(cv).call(zoom).on('dblclick.zoom',null);
+const place=(b,share,cap)=>{const t=innerWidth<821?56:70,m=innerWidth<821?84:110,ah=Math.max(80,h-t-m),k=Math.min(cap,w*share/(b[2]-b[0]),ah*share/(b[3]-b[1]));
+ return d3.zoomIdentity.translate(w/2-k*(b[0]+b[2])/2,t+ah/2-k*(b[1]+b[3])/2).scale(k)};
+const edge=()=>innerWidth<821?[46,76]:[76,98];
+const world=()=>{const k=fit;return d3.zoomIdentity.translate((w-k*(SEEN[0]+SEEN[2]))/2,edge()[0]+(h-edge()[0]-edge()[1])/2-k*(SEEN[1]+SEEN[3])/2).scale(k)};
+const at=c=>place(c.b,.62,w/900);
+const move=(t,ms)=>calm||!ms?(Z.interrupt().call(zoom.transform,t),Promise.resolve()):Z.transition().duration(ms).ease(d3.easeCubicInOut).call(zoom.transform,t).end().catch(()=>{});
+function size(){const b=cv.parentNode.getBoundingClientRect(),r=Math.min(devicePixelRatio||1,2),first=!w;if(!b.width)return;w=b.width;h=b.height;cv.width=w*r;cv.height=h*r;
+ fit=Math.min(w/(SEEN[2]-SEEN[0])*.98,(h-edge()[0]-edge()[1])/(SEEN[3]-SEEN[1]));zoom.extent([[0,0],[w,h]]).scaleExtent([fit*.8,w/250]).translateExtent([[-30000,-40000],[130000,130000]]);
+ if(!busy)Z.interrupt().call(zoom.transform,sel?at(sel):world());draw()}
+const ro=new ResizeObserver(size);ro.observe($('map'));
+const hit=(e)=>{const[x,y]=d3.pointer(e,cv),wx=(x-T.x)/T.k,wy=(y-T.y)/T.k;ctx.setTransform(1,0,0,1,0,0);
+ let near=null,nd=11;for(const c of C)if(Math.max(c.b[2]-c.b[0],c.b[3]-c.b[1])*T.k<14){const d=Math.hypot(c.l[0]*T.k+T.x-x,c.l[1]*T.k+T.y-y);if(d<nd){nd=d;near=c}}
+ return near||C.find(c=>wx>=c.f[0]&&wx<=c.f[2]&&wy>=c.f[1]&&wy<=c.f[3]&&ctx.isPointInPath(c.path,wx,wy))};
+cv.addEventListener('pointermove',e=>{if(busy||e.pointerType==='touch'||e.buttons)return void(tip.hidden=true);const c=hit(e);cv.style.cursor=c?'pointer':'';tip.hidden=!c;if(!c)return;
+ tip.innerHTML=`<b>${esc(c.n)}</b>${pct(c.p)}, ${oneIn(c.p)}`;const[x,y]=d3.pointer(e,cv);tip.style.transform=`translate(${Math.max(4,Math.min(w-tip.offsetWidth-6,x+14))}px,${Math.max(4,y-54)}px)`});
+cv.addEventListener('pointerleave',()=>tip.hidden=true);
+cv.addEventListener('click',e=>{if(busy||e.defaultPrevented)return;const c=hit(e);if(c)look(c)});
+$('zin').onclick=()=>busy||Z.transition().duration(250).call(zoom.scaleBy,1.8);
+$('zout').onclick=()=>busy||Z.transition().duration(250).call(zoom.scaleBy,1/1.8);
+$('zall').onclick=()=>busy||move(world(),900);
+
+/* ---------- losování: rovnoměrně jedno číslo z 1..total ---------- */
+function ticket(){const lim=Math.floor(2**32/total)*total,u=new Uint32Array(1);do crypto.getRandomValues(u);while(u[0]>=lim);return u[0]%total+1}
+const owner=no=>C[d3.bisector(c=>c.to).left(C,no)];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let goKey='load';const setGo=k=>{goKey=k;go.textContent=t[k]};
+async function play(){if(busy)return;busy=true;go.disabled=true;setGo('busy');tip.hidden=true;show('res');
+ const no=ticket(),c=owner(no);sel=null;ask();
+ if(!calm){await move(world(),T.k>fit*1.3?700:0);
+  $('res').innerHTML='<div id="roll"><p class="soft">'+t.rolling+'</p><h2></h2></div>';const name=$('res').querySelector('h2');
+  for(let i=0;i<22;i++){flash=owner(ticket());name.textContent=flash.n;ask();await wait(45+i*i*.55)}
+  flash=null}
+ sel=c;log.n[c.id]=(log.n[c.id]||0)+1;log.last=[c.id,...log.last].slice(0,8);save();last={id:c.id,t:no,girl:Math.random()<1/(1+c.srb)};
+ result(c,last);logs();
+ if(!calm){const s=performance.now();const f=()=>{ring=Math.max(0,1-(performance.now()-s)/900);ask();ring&&requestAnimationFrame(f)};f();await wait(550)}
+ await move(at(c),1700);busy=false;go.disabled=false;setGo('again');ask()}
+go.onclick=play;
+function look(c){sel=c;result(c,last&&last.id===c.id?last:null);show('res');move(at(c),1100)}
+
+/* ---------- panel ---------- */
+let shown=null;
+function intro(){shown=null;$('res').innerHTML=`<h2>${t.introH}</h2><p style="margin-top:12px">${t.intro}</p><h3>${t.top}</h3>${C.slice(0,8).map(c=>row(c,C[0].p)).join('')}`}
+function result(c,d){shown=[c,d];const ps=c.pop/WORLD.pop,q=c.p/ps,tail=d3.sum(C,x=>x.births<=c.births?x.p:0),top=d3.sum(C.slice(0,10),x=>x.p),o=byId[c.id===203?356:203],x=c.p/o.p;
+ const why=q>1.15?t.more(times(q)):q<.87?t.less(nf((1-q)*100)):t.same,girl=1/(1+c.srb);
+ $('res').innerHTML=`<p class="soft">${d?t.yours:t.looking}, ${esc(lang==='cs'?c.r:c.re)}</p><h2>${esc(c.n)}</h2>
+ <p class="odds"><b>${pct(c.p)}</b><span>${oneIn(c.p)}</span></p>
+ <h3>${d?t.whyMe:t.whyThis}</h3><p>${t.lots(big(c.births),d&&nf(d.t))}</p>
+ <div class="strip" role="img" aria-label="${esc(t.strip(c.n,pct(c.p)))}">${C.map(x=>{const l=(x.to-x.births)/total*100;return`<i style="left:${(x===c?Math.min(99,l):l).toFixed(3)}%;width:${(x.p*100).toFixed(4)}%"${x===c?' class="on"':''}></i>`}).join('')}${d?`<u style="left:${d.t/total*100}%"></u>`:''}</div>
+ <p class="small soft">${t.stripNote(d)}</p>
+ <p style="margin-top:14px">${t.live(pct(ps),pct(c.p),why)}</p>
+ <p style="margin-top:10px">${c.rank<=10?t.rankTop(c.rank,pc(nf(top*100))):t.rank(c.rank,C.length,pct(tail),d&&tail<.1)}</p>
+ <dl><div><dt>${t.pop}</dt><dd>${big(c.pop)}</dd></div>
+ <div><dt>${t.born}</dt><dd>${c.births>=3650?t.day(big(Math.round(c.births/365))):t.year(nf(c.births))}</dd></div>
+ <div><dt>${t.tfr}</dt><dd>${nf(c.tfr,1)}<small>${t.world} ${nf(WORLD.tfr,1)}</small></dd></div>
+ <div><dt>${t.e0}</dt><dd>${t.years(nf(c.e0,1))}<small>${t.world} ${nf(WORLD.e0,1)}</small></dd></div>
+ ${d?`<div><dt>${t.sex}</dt><dd>${d.girl?t.girl:t.boy}<small>${t.chance(pc(nf((d.girl?girl:1-girl)*100,1)))}</small></dd></div>`:''}</dl>
+ <p class="cmp">${t.cmp(esc(o.n),pct(o.p),oneIn(o.p),times(x>=1?x:1/x),x>=1)}</p>
+ <p class="src">${t.src}</p>`;$('res').scrollTop=0}
+const row=(c,m)=>`<button class="row" data-id="${c.id}"><b>${esc(c.n)}</b><em>${pct(c.p)}</em><s><i style="width:${Math.max(.6,c.p/m*100)}%"></i></s></button>`;
+const plain=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function list(){const q=plain($('q').value.trim()),l=C.filter(c=>plain(c.cs).includes(q)||plain(c.en).includes(q));$('list').innerHTML=l.length?l.map(c=>row(c,C[0].p)).join(''):`<p class="soft">${t.none}</p>`}
+function logs(){const e=Object.entries(log.n).map(([i,n])=>[byId[i],n]).filter(x=>x[0]).sort((a,b)=>b[1]-a[1]||b[0].births-a[0].births),n=d3.sum(e,x=>x[1]),rare=e.length&&d3.least(e,x=>x[0].births)[0];
+ $('log').innerHTML=(n?`<h2>${t.logH(n,e.length)}</h2><p style="margin-top:10px">${t.rarest(esc(rare.n),oneIn(rare.p))}</p>`:`<h2>${t.emptyH}</h2><p style="margin-top:10px">${t.empty}</p>`)
+ +`<div class="acts"><button data-n="100">${t.draw(100)}</button><button data-n="1000">${t.draw(nf(1000))}</button>${n?`<button class="ghost" data-n="0">${t.clear}</button>`:''}</div>`
+ +(n?`<table><thead><tr>${t.th.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${e.slice(0,60).map(([c,k])=>`<tr><td>${esc(c.n)}</td><td>${nf(k)}×</td><td>${n*c.p>=10?nf(n*c.p):n*c.p>=.1?nf(n*c.p,1):t.under}×</td></tr>`).join('')}</tbody></table>${e.length>60?`<p class="small soft" style="margin-top:10px">${t.rest(e.length-60)}</p>`:''}`:'')}
+$('log').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||busy)return;const n=+b.dataset.n;if(!n)log={n:{},last:[]};for(let i=0;i<n;i++){const c=owner(ticket());log.n[c.id]=(log.n[c.id]||0)+1}save();logs();sel=null;move(world(),600);ask()};
+for(const i of['res','list'])$(i).addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b&&!busy)look(byId[b.dataset.id])});
+function show(t){tab=t;for(const i of['res','all','log']){$(i).hidden=i!==t;$('t-'+i).setAttribute('aria-selected',i===t)}ask()}
+for(const i of['res','all','log'])$('t-'+i).onclick=()=>busy||show(i);
+$('q').oninput=list;
+function words(){t=TX[lang];document.documentElement.lang=lang;document.title=t.h1;$('h1').textContent=t.h1;$('k1').textContent=t.k1;$('k2').textContent=t.k2;cv.setAttribute('aria-label',t.map);
+ for(const i of['zin','zout','zall'])$(i).setAttribute('aria-label',t[i]);['res','all','log'].forEach((i,n)=>$('t-'+i).textContent=t.tabs[n]);$('q').placeholder=t.find;$('q').setAttribute('aria-label',t.find);
+ $('lang').textContent=t.other;$('lang').setAttribute('aria-label',t.otherName);$('lang').title=t.otherName;setGo(goKey);
+ for(const c of C){c.n=c[lang];c.w13=c.w17=0}
+ if(C.length){list();logs();shown?result(...shown):intro()}ask()}
+$('lang').onclick=()=>{if(busy)return;lang=lang==='cs'?'en':'cs';try{localStorage.setItem('birth-lang',lang)}catch{}words()};
+
+/* ---------- data ---------- */
+async function start(){try{const r=await fetch('svet.json');if(!r.ok)throw 0;const rd=r.body.getReader(),parts=[];let got=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;go.textContent=`${t.load}, ${nf(got/1024)} kB`}
+ const a=JSON.parse(await new Blob(parts).text());
+ for(const c of a){c.path=new Path2D(c.d);delete c.d;if(!c.id)none=c.path;else{C.push(c);byId[c.id]=c;total+=c.births;c.to=total;c.rank=C.length}}
+ for(const c of C)c.p=c.births/total;
+ goKey='go';words();colors();go.disabled=false}
+ catch{setGo('fail')}}
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',colors);
+const mo=new MutationObserver(colors);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+document.fonts?.ready.then(()=>{for(const c of C)c.w13=c.w17=0;ask()});
+words();colors();start();
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({tab,q:$('q').value}));hot?.ready?.(d=>{if(d?.q){$('q').value=d.q;if(C.length)list()}if(d?.tab)show(d.tab)});
+}
+</script>
+</body>
+</html>
