@@ -8,6 +8,7 @@ Live: https://mobee19yt.github.io/where-will-you-be-born/
 - Odds for all 236 countries and territories, with search
 - A second draw among about 184,000 towns and villages; people living outside the listed places are drawn as "a village near ..."
 - Run 100 or 1,000 draws at once and compare them with the expected counts
+- Quick birth setting (gear button) that skips the animations
 - English and Czech
 
 ## Run it locally
